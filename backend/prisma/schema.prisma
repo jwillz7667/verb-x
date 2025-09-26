@@ -1,0 +1,101 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum UserRole {
+  USER
+  ADMIN
+}
+
+enum AgentStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum TraceExportStatus {
+  PENDING
+  COMPLETED
+  FAILED
+}
+
+model User {
+  id             String         @id @default(uuid()) @db.Uuid
+  email          String         @unique
+  role           UserRole       @default(USER)
+  apiKey         Json?          @map("api_key")
+  agents         Agent[]
+  workflows      Workflow[]
+  traces         Trace[]
+  twilioConfigs  TwilioConfig[]
+  createdAt      DateTime       @default(now()) @map("created_at")
+  updatedAt      DateTime       @updatedAt @map("updated_at")
+
+  @@map("users")
+}
+
+model Agent {
+  id           String   @id @default(uuid()) @db.Uuid
+  userId       String   @map("user_id") @db.Uuid
+  name         String
+  instructions String
+  model        String?
+  tools        Json?
+  handoffs     Json?
+  guardrails   Json?
+  outputType   Json?    @map("output_type")
+  status       AgentStatus @default(ACTIVE)
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@map("agents")
+}
+
+model Workflow {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  graph     Json
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@map("workflows")
+}
+
+model Trace {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  runId     String   @map("run_id")
+  logs      Json
+  status    TraceExportStatus @default(PENDING)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId, runId])
+  @@map("traces")
+}
+
+model TwilioConfig {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  sid       Json
+  token     Json
+  phone     Json
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@map("twilio_configs")
+}
